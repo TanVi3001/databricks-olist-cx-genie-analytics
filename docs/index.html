@@ -1,0 +1,1339 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Olist E-Commerce & CX Case Study — Interactive Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+  <style>
+    :root {
+      --bg-canvas: #11171c;
+      --bg-surface: #182026;
+      --bg-elevated: #1f2932;
+      --border: #2a3640;
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent: #d160cb;
+      --accent-soft: rgba(209, 96, 203, 0.16);
+      --blue: #3898ec;
+      --gold: #ffd166;
+      --green: #3ecf8e;
+      --amber: #f59e0b;
+      --red: #f43f5e;
+      --radius: 10px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    /* Top Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(17, 23, 28, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 14px 24px 0;
+    }
+    .topbar-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #d160cb, #7c3aed);
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 16px;
+      color: #fff;
+      flex-shrink: 0;
+    }
+    .brand h1 {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .brand-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: #f0abfc;
+      border: 1px solid rgba(209, 96, 203, 0.35);
+    }
+    .badge-green {
+      background: rgba(62, 207, 142, 0.14);
+      color: #6ee7b7;
+      border-color: rgba(62, 207, 142, 0.35);
+    }
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 7px 14px;
+      border-radius: 7px;
+      text-decoration: none;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      transition: all 0.15s ease;
+      cursor: pointer;
+    }
+    .btn:hover {
+      background: var(--bg-elevated);
+      border-color: #475569;
+    }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: 600;
+    }
+    .btn-primary:hover {
+      background: #be4cb8;
+      border-color: #be4cb8;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 4px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tab-btn {
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 500;
+      padding: 10px 16px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 0.15s, border-color 0.15s;
+    }
+    .tab-btn:hover { color: var(--text-primary); }
+    .tab-btn.active {
+      color: #fff;
+      border-bottom-color: var(--accent);
+      font-weight: 600;
+    }
+
+    /* Main Container */
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 20px 24px 48px;
+    }
+    .page { display: none; animation: fadeIn 0.2s ease; }
+    .page.active { display: block; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Banner Card */
+    .hero-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 22px;
+      margin-bottom: 16px;
+    }
+    .hero-card h2 {
+      font-size: 22px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .hero-card p {
+      font-size: 13.5px;
+      color: var(--text-secondary);
+    }
+
+    /* Grid Layouts */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    .grid-60-40 {
+      display: grid;
+      grid-template-columns: 3fr 2fr;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    /* KPI Card */
+    .kpi-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: border-color 0.15s;
+    }
+    .kpi-card:hover { border-color: rgba(209, 96, 203, 0.5); }
+    .kpi-label {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin-bottom: 10px;
+    }
+    .kpi-value {
+      font-size: 30px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      text-align: center;
+      padding: 4px 0;
+    }
+    .kpi-hint {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      text-align: center;
+      margin-top: 4px;
+    }
+
+    /* Chart Card */
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-direction: column;
+    }
+    .grid-2 .card, .grid-60-40 .card { margin-bottom: 0; }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .card-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    .card-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+      height: 310px;
+    }
+    .chart-wrap.tall { height: 340px; }
+
+    /* Team Filter Pills */
+    .legend-pills {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 11.5px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      margin-top: 4px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+    th {
+      text-align: left;
+      padding: 9px 10px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    th.num, td.num { text-align: right; }
+    td {
+      padding: 8px 10px;
+      border-bottom: 1px solid rgba(42, 54, 64, 0.55);
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+    tr:hover td { background: rgba(209, 96, 203, 0.06); }
+    .code-tag {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      color: #e879f9;
+    }
+    .score-pill {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 11.5px;
+    }
+    .score-good { background: rgba(62, 207, 142, 0.15); color: #6ee7b7; }
+    .score-mid  { background: rgba(245, 158, 11, 0.16); color: #fcd34d; }
+    .score-bad  { background: rgba(244, 63, 94, 0.18);  color: #fda4af; }
+
+    /* Genie & Insights Page */
+    .agent-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    .agent-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .agent-card h3 {
+      font-size: 15px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .agent-q {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      background: var(--bg-canvas);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 10px;
+    }
+    .agent-a {
+      font-size: 13px;
+      color: #6ee7b7;
+      font-weight: 600;
+    }
+    .insight-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    .insight-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+    }
+    .insight-card h3 {
+      font-size: 14.5px;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: #f5d0fe;
+    }
+    .insight-card p {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-bottom: 8px;
+    }
+    .insight-action {
+      font-size: 12.5px;
+      color: #93c5fd;
+      background: rgba(56, 152, 236, 0.1);
+      padding: 8px 10px;
+      border-radius: 6px;
+    }
+    .shot-img {
+      width: 100%;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      margin-top: 6px;
+    }
+
+    footer {
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 28px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+    }
+    footer a { color: #e879f9; text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+
+    @media (max-width: 1024px) {
+      .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+      .grid-2, .grid-60-40, .insight-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 560px) {
+      .topbar-inner, .container { padding-left: 14px; padding-right: 14px; }
+      .kpi-grid { grid-template-columns: 1fr; }
+      .kpi-value { font-size: 26px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-row">
+        <div class="brand">
+          <div class="brand-icon">O</div>
+          <div>
+            <h1>Olist E-Commerce &amp; CX Case Study</h1>
+            <div class="brand-sub">
+              <span>Databricks Lakehouse • Unity Catalog • 5 Genie AI Agents</span>
+              <span class="badge badge-green">● Live Interactive Report</span>
+            </div>
+          </div>
+        </div>
+        <div class="actions">
+          <a class="btn" href="Olist_E-Commerce_CX_Case_Study_Dashboard.pdf" target="_blank" rel="noopener">📄 Tải bản PDF (3 trang)</a>
+          <a class="btn btn-primary" href="https://github.com/TanVi3001/databricks-olist-cx-genie-analytics" target="_blank" rel="noopener">GitHub Repository ↗</a>
+        </div>
+      </div>
+
+      <nav class="tabs" role="tablist">
+        <button class="tab-btn active" data-tab="page1">1. Sales Overview</button>
+        <button class="tab-btn" data-tab="page2">2. Logistics &amp; CX</button>
+        <button class="tab-btn" data-tab="page3">3. Retention &amp; Sellers</button>
+        <button class="tab-btn" data-tab="page4">4. Genie Agents &amp; Insights</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ==================== PAGE 1: SALES OVERVIEW ==================== -->
+    <section id="page1" class="page active">
+      <div class="hero-card">
+        <h2>Olist E-Commerce — Tổng quan Kinh doanh (2016–2018)</h2>
+        <p>Chỉ tính đơn hàng đã giao (<code>delivered</code>), đơn vị tiền tệ: <strong>BRL</strong>. Nguồn dữ liệu: <code>workspace.olist</code> trên Databricks Unity Catalog.</p>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Tổng Doanh thu (BRL)</div>
+          <div class="kpi-value" id="kpi-rev">13.22M</div>
+          <div class="kpi-hint" id="kpi-rev-exact">13,221,498.11 BRL</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Đơn hàng đã giao</div>
+          <div class="kpi-value" id="kpi-orders">96.48K</div>
+          <div class="kpi-hint" id="kpi-orders-exact">96,478 đơn delivered</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Giá trị đơn TB — AOV (BRL)</div>
+          <div class="kpi-value" id="kpi-aov">137.04</div>
+          <div class="kpi-hint">SUM(price) / COUNT(DISTINCT order_id)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Tỷ lệ khách mua lại (%)</div>
+          <div class="kpi-value" id="kpi-rep">3.04%</div>
+          <div class="kpi-hint">Tính theo customer_unique_id</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Doanh thu &amp; Số đơn theo tháng (01/2017 – 08/2018)</div>
+            <div class="card-sub">Đạt đỉnh Black Friday 11/2017 với 7.289 đơn và 987.765 BRL</div>
+          </div>
+          <span class="badge">Dual-Axis Combo Chart</span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="chartSalesMonthly"></canvas>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Top 10 Ngành hàng theo Doanh thu (BRL)</div>
+            <div class="card-sub">Tên ngành đã dịch sang tiếng Anh</div>
+          </div>
+          <div class="chart-wrap tall">
+            <canvas id="chartTopCategories"></canvas>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Cơ cấu Phương thức Thanh toán</div>
+            <div class="card-sub">Thẻ tín dụng chiếm 78,3% tổng giá trị</div>
+          </div>
+          <div class="chart-wrap tall">
+            <canvas id="chartPaymentMix"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 2: LOGISTICS & CX ==================== -->
+    <section id="page2" class="page">
+      <div class="hero-card">
+        <h2>Giao hàng &amp; Trải nghiệm Khách hàng (Logistics &amp; CX)</h2>
+        <p>Phân tích nguyên nhân đánh giá xấu (1–2 sao) từ <strong>99.224 review</strong> và phân loại <strong>10.994 bình luận xấu</strong> tiếng Bồ Đào Nha bằng Python/Regex (<code>workspace.olist.review_reasons</code>).</p>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Tỷ lệ đánh giá xấu (%)</div>
+          <div class="kpi-value" id="kpi-bad">14.7%</div>
+          <div class="kpi-hint">14,575 / 99,224 đánh giá (1–2 sao)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Tỷ lệ giao trễ (%)</div>
+          <div class="kpi-value" id="kpi-late">6.8%</div>
+          <div class="kpi-hint">Nhận hàng sau ngày giao dự kiến</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Thời gian giao TB (ngày)</div>
+          <div class="kpi-value" id="kpi-days">12.5</div>
+          <div class="kpi-hint">Từ ngày đặt đến ngày khách nhận</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Đã giao nhưng khách báo chưa nhận</div>
+          <div class="kpi-value" id="kpi-ghost">2,758</div>
+          <div class="kpi-hint">Hệ thống ghi delivered nhưng khách than chưa nhận</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Trễ càng lâu, tỷ lệ đánh giá xấu càng tăng</div>
+              <div class="card-sub">Tăng 8,5 lần từ Đúng hạn (9,3%) lên Trễ &gt;7 ngày (79,2%)</div>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="chartBadByDelay"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Lý do chính khách chê (theo phòng phụ trách)</div>
+            <div class="legend-pills">
+              <span class="pill"><span class="dot" style="background:#f59e0b"></span>Vận hành giao hàng</span>
+              <span class="pill"><span class="dot" style="background:#3ecf8e"></span>Người bán</span>
+              <span class="pill"><span class="dot" style="background:#d160cb"></span>CSKH</span>
+              <span class="pill"><span class="dot" style="background:#3898ec"></span>Ngành hàng</span>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="chartBadReasons"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-60-40">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Top 12 Bang có tỷ lệ đánh giá xấu &amp; giao trễ cao nhất</div>
+              <div class="card-sub">Chỉ xét các bang có tối thiểu 300 review</div>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="chartStateCx"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Đơn nhiều shop vs 1 shop (% đánh giá xấu)</div>
+              <div class="card-sub">Đơn 2+ shop bị chê cao gấp 3,4 lần đơn 1 shop</div>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="chartMultiSeller"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 3: RETENTION & SELLERS ==================== -->
+    <section id="page3" class="page">
+      <div class="hero-card">
+        <h2>Giữ chân Khách hàng &amp; Chất lượng Người bán (Retention &amp; Sellers)</h2>
+        <p>Phân tích khách hàng thật theo <code>customer_unique_id</code> (<code>v_customer_summary</code>) và đánh giá hiệu quả người bán trên sàn Olist (<code>v_seller_review</code>).</p>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Tổng Khách hàng thật</div>
+          <div class="kpi-value" id="kpi-cust">94.99K</div>
+          <div class="kpi-hint">94,990 customer_unique_id hợp lệ</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Tỷ lệ khách mua lại (%)</div>
+          <div class="kpi-value">3.04%</div>
+          <div class="kpi-hint">Khách có từ 2 đơn hợp lệ trở lên</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Trung vị ngày quay lại đơn 2</div>
+          <div class="kpi-value" id="kpi-med">28</div>
+          <div class="kpi-hint">Ngày (cửa sổ vàng cho CRM remarketing)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Người bán có đơn thành công</div>
+          <div class="kpi-value" id="kpi-sellers">2,970</div>
+          <div class="kpi-hint">Active sellers (order_status = delivered)</div>
+        </div>
+      </div>
+
+      <div class="grid-60-40">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Tỷ lệ khách quay lại trong 180 ngày theo tháng Cohort</div>
+              <div class="card-sub">14 cohort đủ 180 ngày theo dõi (01/2017 – 02/2018)</div>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="chartCohort180d"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Chi tiêu TB: Khách mua lại vs Mua 1 lần (BRL)</div>
+              <div class="card-sub">Khách mua lại chi tiêu gần gấp đôi (255,86 vs 135,53 BRL)</div>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="chartRepeatVsOnce"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Top 10 Người bán Doanh thu cao nhất</div>
+              <div class="card-sub">Kèm điểm đánh giá trung bình từ v_seller_review</div>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table id="tblTopSellers">
+              <thead>
+                <tr>
+                  <th>Mã Shop</th>
+                  <th>Thành phố</th>
+                  <th>Bang</th>
+                  <th class="num">Số đơn</th>
+                  <th class="num">Doanh thu (BRL)</th>
+                  <th class="num">Điểm TB</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Top 10 Người bán bị chê nhiều nhất (≥ 50 review)</div>
+              <div class="card-sub">Các shop cần ưu tiên kiểm soát SLA trên sàn</div>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table id="tblWorstSellers">
+              <thead>
+                <tr>
+                  <th>Mã Shop</th>
+                  <th>Thành phố</th>
+                  <th>Bang</th>
+                  <th class="num">Reviews</th>
+                  <th class="num">Điểm TB</th>
+                  <th class="num">% Chê</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 4: GENIE AGENTS & INSIGHTS ==================== -->
+    <section id="page4" class="page">
+      <div class="hero-card">
+        <h2>5 Databricks Genie AI Agents &amp; Đề xuất Hành động</h2>
+        <p>Hệ thống 5 AI Agent chuyên biệt được triển khai tự động qua Genie REST API (<code>/api/2.0/genie/spaces</code>), vượt qua <strong>5/5 bài kiểm tra tự động</strong> và đạt <strong>100% Benchmark</strong> trên Databricks.</p>
+      </div>
+
+      <div class="agent-grid">
+        <div class="agent-card">
+          <h3>Olist Sales <span class="badge badge-green">PASS 5/5</span></h3>
+          <div class="card-sub">Doanh thu, đơn hàng, ngành hàng &amp; thanh toán</div>
+          <div class="agent-q">“Tổng doanh thu năm 2017 là bao nhiêu?”</div>
+          <div class="agent-a">✓ 5.962.902,01 BRL (Khớp đáp án)</div>
+        </div>
+        <div class="agent-card">
+          <h3>Olist Retention <span class="badge badge-green">PASS</span></h3>
+          <div class="card-sub">Khách hàng thật, tỷ lệ mua lại &amp; cohort 180 ngày</div>
+          <div class="agent-q">“Tỷ lệ khách mua lại là bao nhiêu phần trăm?”</div>
+          <div class="agent-a">✓ 3,04% (Dùng đúng v_customer_summary)</div>
+        </div>
+        <div class="agent-card">
+          <h3>Olist Logistics <span class="badge badge-green">PASS</span></h3>
+          <div class="card-sub">Thời gian giao hàng, giao trễ theo bang &amp; tháng</div>
+          <div class="agent-q">“Tỷ lệ giao trễ là bao nhiêu phần trăm?”</div>
+          <div class="agent-a">✓ 6,8% (Khớp đáp án)</div>
+        </div>
+        <div class="agent-card">
+          <h3>Olist CX <span class="badge badge-green">PASS</span></h3>
+          <div class="card-sub">Đánh giá xấu, phân loại bình luận &amp; phòng phụ trách</div>
+          <div class="agent-q">“Ba lý do khách chê nhiều nhất?”</div>
+          <div class="agent-a">✓ Chưa nhận hàng (3.616), Thiếu hàng (1.753), Gửi sai (918)</div>
+        </div>
+        <div class="agent-card">
+          <h3>Olist Seller <span class="badge badge-green">PASS</span></h3>
+          <div class="card-sub">Xếp hạng người bán theo doanh thu &amp; điểm đánh giá</div>
+          <div class="agent-q">“Có bao nhiêu người bán có đơn giao thành công?”</div>
+          <div class="agent-a">✓ 2.970 người bán (Khớp đáp án)</div>
+        </div>
+      </div>
+
+      <div class="insight-grid">
+        <div class="insight-card">
+          <h3>1. Tăng trưởng mạnh nhưng tỷ lệ quay lại chỉ 3,04%</h3>
+          <p>Doanh thu đạt <strong>13,22M BRL</strong> (đỉnh Black Friday 11/2017: 987,8K BRL), nhưng 97% khách chỉ mua 1 lần — trong khi nhóm quay lại chi tiêu gần <strong>gấp đôi</strong> (255,86 vs 135,53 BRL) và thường quay lại sau <strong>28 ngày</strong>.</p>
+          <div class="insight-action"><strong>Khuyến nghị:</strong> Kích hoạt chiến dịch CRM / voucher đơn thứ 2 trong khung vàng <strong>14–30 ngày</strong> sau khi khách nhận đơn đầu tiên thành công.</div>
+        </div>
+        <div class="insight-card">
+          <h3>2. Giao trễ đẩy tỷ lệ đánh giá xấu tăng 8,5 lần</h3>
+          <p>Đúng hạn chỉ có <strong>9,3%</strong> review xấu, nhưng trễ 1–3 ngày vọt lên <strong>32,2%</strong> và trễ &gt;7 ngày đạt <strong>79,2%</strong>. Đặc biệt, <strong>90,7%</strong> (3.628/4.000) review xấu đơn trễ được viết <em>trước khi</em> hàng tới tay khách.</p>
+          <div class="insight-action"><strong>Khuyến nghị:</strong> Nới ETA sát thực tế hơn cho các bang Đông Bắc (<code>AL, SE, MA, RJ</code>) và chủ động gửi thông báo tiến độ trước khi quá hạn.</div>
+        </div>
+        <div class="insight-card">
+          <h3>3. Điểm nóng “Đã giao nhưng khách báo chưa nhận”</h3>
+          <p>Phân tích 10.994 bình luận xấu cho thấy <strong>Chưa nhận được hàng (3.616)</strong> đứng #1 — trong đó <strong>2.758 đơn</strong> hệ thống đã ghi <code>delivered</code> nhưng khách vẫn phản ánh chưa nhận được hàng.</p>
+          <div class="insight-action"><strong>Khuyến nghị:</strong> Siết quy trình xác nhận giao hàng (POD / ảnh chụp / OTP) với đối tác vận chuyển và tách cảnh báo sớm cho đội Vận hành giao hàng.</div>
+        </div>
+        <div class="insight-card">
+          <h3>4. Rủi ro từ đơn đa shop &amp; các shop bị chê trên 50%</h3>
+          <p>Đơn mua từ <strong>2+ shop</strong> bị chê tới <strong>47,4%</strong> (gấp 3,4 lần đơn 1 shop: 13,8%) do hàng tách kiện giao lệch ngày dễ gây hiểu nhầm thiếu hàng. Ngoài ra, có các shop lớn (&gt;100 review) bị chê tới <strong>50%–61,4%</strong>.</p>
+          <div class="insight-action"><strong>Khuyến nghị:</strong> Hiển thị rõ trạng thái giao tách kiện trên app khi khách mua nhiều shop và đặt ngưỡng SLA cảnh báo/tạm ẩn shop có tỷ lệ đánh giá xấu cao.</div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Snapshot Databricks — 5 Genie AI Agents</div>
+            <div class="card-sub">Triển khai thực tế trên Databricks Free Edition</div>
+          </div>
+          <img class="shot-img" src="screenshots/03_genie_agents_list.png" alt="5 Databricks Genie Agents" loading="lazy" />
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Snapshot Databricks — Benchmark Olist Sales (5/5 — 100%)</div>
+            <div class="card-sub">Judge xác nhận khớp 100% SQL và kết quả thực tế</div>
+          </div>
+          <img class="shot-img" src="screenshots/05_genie_sales_benchmark_100pct.png" alt="Genie Sales Benchmark 100%" loading="lazy" />
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      Xây dựng trên <strong>Databricks Free Edition</strong> (Unity Catalog • SQL • PySpark • Genie AI Agents • AI/BI Dashboard) bởi <strong>Lê Tấn Vĩ</strong> ·
+      <a href="https://github.com/TanVi3001/databricks-olist-cx-genie-analytics" target="_blank" rel="noopener">Mã nguồn &amp; file .lvdash.json trên GitHub</a>
+    </footer>
+  </main>
+
+  <script>
+    const DATA = {"kpi_sales": {"total_orders": 96478, "total_revenue": 13221498.11, "aov": 137.04, "total_customers": 94990, "repeat_rate_pct": 3.04}, "sales_monthly": [{"order_month": "2017-01", "orders": 750, "revenue": 111798.36}, {"order_month": "2017-02", "orders": 1653, "revenue": 234223.4}, {"order_month": "2017-03", "orders": 2546, "revenue": 359198.85}, {"order_month": "2017-04", "orders": 2303, "revenue": 340669.68}, {"order_month": "2017-05", "orders": 3546, "revenue": 489338.25}, {"order_month": "2017-06", "orders": 3135, "revenue": 421923.37}, {"order_month": "2017-07", "orders": 3872, "revenue": 481604.52}, {"order_month": "2017-08", "orders": 4193, "revenue": 554699.7}, {"order_month": "2017-09", "orders": 4150, "revenue": 607399.67}, {"order_month": "2017-10", "orders": 4478, "revenue": 648247.65}, {"order_month": "2017-11", "orders": 7289, "revenue": 987765.37}, {"order_month": "2017-12", "orders": 5513, "revenue": 726033.19}, {"order_month": "2018-01", "orders": 7069, "revenue": 924645.0}, {"order_month": "2018-02", "orders": 6555, "revenue": 826437.13}, {"order_month": "2018-03", "orders": 7003, "revenue": 953356.25}, {"order_month": "2018-04", "orders": 6798, "revenue": 973534.09}, {"order_month": "2018-05", "orders": 6749, "revenue": 977544.69}, {"order_month": "2018-06", "orders": 6099, "revenue": 856077.86}, {"order_month": "2018-07", "orders": 6159, "revenue": 867953.46}, {"order_month": "2018-08", "orders": 6351, "revenue": 838576.64}], "top_categories": [{"category": "health_beauty", "orders": 8647, "revenue": 1233131.72}, {"category": "watches_gifts", "orders": 5495, "revenue": 1166176.98}, {"category": "bed_bath_table", "orders": 9272, "revenue": 1023434.76}, {"category": "sports_leisure", "orders": 7530, "revenue": 954852.55}, {"category": "computers_accessories", "orders": 6530, "revenue": 888724.61}, {"category": "furniture_decor", "orders": 6307, "revenue": 711927.69}, {"category": "housewares", "orders": 5743, "revenue": 615628.69}, {"category": "cool_stuff", "orders": 3559, "revenue": 610204.1}, {"category": "auto", "orders": 3810, "revenue": 578966.65}, {"category": "toys", "orders": 3804, "revenue": 471286.48}], "payment_mix": [{"payment_type": "credit_card", "orders": 76505, "payment_value": 12542084.19, "pct_value": 78.3}, {"payment_type": "boleto", "orders": 19784, "payment_value": 2869361.27, "pct_value": 17.9}, {"payment_type": "voucher", "orders": 3866, "payment_value": 379436.87, "pct_value": 2.4}, {"payment_type": "debit_card", "orders": 1528, "payment_value": 217989.79, "pct_value": 1.4}, {"payment_type": "not_defined", "orders": 3, "payment_value": 0.0, "pct_value": 0.0}], "kpi_cx_logistics": {"bad_review_pct": 14.7, "late_delivery_pct": 6.8, "avg_delivery_days": 12.5, "delivered_not_received": 2758}, "bad_by_delay": [{"muc_do_tre": "1. Đúng hạn", "so_review": 89944, "pct_xau": 9.3}, {"muc_do_tre": "2. Trễ 1–3 ngày", "so_review": 1856, "pct_xau": 32.2}, {"muc_do_tre": "3. Trễ 4–7 ngày", "so_review": 1756, "pct_xau": 67.7}, {"muc_do_tre": "4. Trễ trên 7 ngày", "so_review": 2797, "pct_xau": 79.2}], "bad_reasons": [{"main_reason": "Chưa nhận được hàng", "owner_team": "Vận hành giao hàng", "so_review": 3616, "pct": 32.9}, {"main_reason": "Chưa rõ (cần đọc tay)", "owner_team": "CSKH", "so_review": 2082, "pct": 18.9}, {"main_reason": "Thiếu hàng", "owner_team": "Người bán", "so_review": 1753, "pct": 15.9}, {"main_reason": "Gửi sai sản phẩm", "owner_team": "Người bán", "so_review": 918, "pct": 8.4}, {"main_reason": "Hàng hỏng / lỗi", "owner_team": "Người bán", "so_review": 786, "pct": 7.1}, {"main_reason": "Hoàn tiền / đổi trả / hỗ trợ", "owner_team": "CSKH", "so_review": 670, "pct": 6.1}, {"main_reason": "Chất lượng kém", "owner_team": "Ngành hàng", "so_review": 637, "pct": 5.8}, {"main_reason": "Giao trễ", "owner_team": "Vận hành giao hàng", "so_review": 532, "pct": 4.8}], "state_cx": [{"customer_state": "AL", "so_review": 414, "pct_xau": 23.9, "pct_giao_tre": 20.9}, {"customer_state": "SE", "so_review": 349, "pct_xau": 21.8, "pct_giao_tre": 15.0}, {"customer_state": "MA", "so_review": 746, "pct_xau": 21.7, "pct_giao_tre": 17.0}, {"customer_state": "RJ", "so_review": 12765, "pct_xau": 20.7, "pct_giao_tre": 11.9}, {"customer_state": "CE", "so_review": 1329, "pct_xau": 19.9, "pct_giao_tre": 13.7}, {"customer_state": "PA", "so_review": 968, "pct_xau": 19.6, "pct_giao_tre": 10.6}, {"customer_state": "BA", "so_review": 3357, "pct_xau": 18.9, "pct_giao_tre": 12.0}, {"customer_state": "PI", "so_review": 491, "pct_xau": 18.3, "pct_giao_tre": 13.8}, {"customer_state": "PE", "so_review": 1646, "pct_xau": 16.6, "pct_giao_tre": 9.4}, {"customer_state": "PB", "so_review": 531, "pct_xau": 16.6, "pct_giao_tre": 10.1}, {"customer_state": "DF", "so_review": 2148, "pct_xau": 15.0, "pct_giao_tre": 5.6}, {"customer_state": "ES", "so_review": 2016, "pct_xau": 14.9, "pct_giao_tre": 10.4}], "multi_seller_cx": [{"loai_don": "1 shop", "so_review": 97187, "pct_xau": 13.8}, {"loai_don": "Nhiều shop (2+)", "so_review": 1278, "pct_xau": 47.4}], "kpi_retention_seller": {"total_customers": 94990, "repeat_rate_pct": 3.04, "median_days_to_2nd": 28, "active_sellers": 2970}, "cohort_180d": [{"cohort_month": "2017-01", "new_customers": 752, "returned_180d": 35, "return_rate_180d_pct": 4.65}, {"cohort_month": "2017-02", "new_customers": 1690, "returned_180d": 43, "return_rate_180d_pct": 2.54}, {"cohort_month": "2017-03", "new_customers": 2571, "returned_180d": 79, "return_rate_180d_pct": 3.07}, {"cohort_month": "2017-04", "new_customers": 2325, "returned_180d": 66, "return_rate_180d_pct": 2.84}, {"cohort_month": "2017-05", "new_customers": 3541, "returned_180d": 130, "return_rate_180d_pct": 3.67}, {"cohort_month": "2017-06", "new_customers": 3102, "returned_180d": 115, "return_rate_180d_pct": 3.71}, {"cohort_month": "2017-07", "new_customers": 3822, "returned_180d": 128, "return_rate_180d_pct": 3.35}, {"cohort_month": "2017-08", "new_customers": 4130, "returned_180d": 153, "return_rate_180d_pct": 3.7}, {"cohort_month": "2017-09", "new_customers": 4075, "returned_180d": 150, "return_rate_180d_pct": 3.68}, {"cohort_month": "2017-10", "new_customers": 4392, "returned_180d": 122, "return_rate_180d_pct": 2.78}, {"cohort_month": "2017-11", "new_customers": 7190, "returned_180d": 204, "return_rate_180d_pct": 2.84}, {"cohort_month": "2017-12", "new_customers": 5439, "returned_180d": 131, "return_rate_180d_pct": 2.41}, {"cohort_month": "2018-01", "new_customers": 6951, "returned_180d": 191, "return_rate_180d_pct": 2.75}, {"cohort_month": "2018-02", "new_customers": 6357, "returned_180d": 234, "return_rate_180d_pct": 3.68}], "repeat_vs_once": [{"nhom_khach": "Mua 1 lần", "so_khach": 92102, "chi_tieu_tb": 135.53}, {"nhom_khach": "Mua lại (2+ đơn)", "so_khach": 2888, "chi_tieu_tb": 255.86}], "top_sellers_rev": [{"seller_code": "4869f7a5", "seller_city": "guariba", "seller_state": "SP", "orders": 1124, "revenue": 226987.93, "avg_score": 4.13}, {"seller_code": "53243585", "seller_city": "lauro de freitas", "seller_state": "BA", "orders": 348, "revenue": 217940.44, "avg_score": 4.13}, {"seller_code": "4a3ca931", "seller_city": "ibitinga", "seller_state": "SP", "orders": 1772, "revenue": 196882.12, "avg_score": 3.83}, {"seller_code": "fa1c13f2", "seller_city": "sumare", "seller_state": "SP", "orders": 578, "revenue": 190917.14, "avg_score": 4.34}, {"seller_code": "7c67e144", "seller_city": "itaquaquecetuba", "seller_state": "SP", "orders": 973, "revenue": 186570.05, "avg_score": 3.49}, {"seller_code": "7e93a43e", "seller_city": "barueri", "seller_state": "SP", "orders": 319, "revenue": 165981.49, "avg_score": 4.21}, {"seller_code": "da8622b1", "seller_city": "piracicaba", "seller_state": "SP", "orders": 1311, "revenue": 159816.87, "avg_score": 4.18}, {"seller_code": "7a67c85e", "seller_city": "sao paulo", "seller_state": "SP", "orders": 1145, "revenue": 139658.69, "avg_score": 4.24}, {"seller_code": "1025f0e2", "seller_city": "sao paulo", "seller_state": "SP", "orders": 910, "revenue": 138208.56, "avg_score": 3.99}, {"seller_code": "955fee92", "seller_city": "sao paulo", "seller_state": "SP", "orders": 1261, "revenue": 131836.71, "avg_score": 4.16}], "worst_sellers": [{"seller_code": "1ca7077d", "seller_city": "santana de parnaiba", "seller_state": "SP", "reviews": 114, "avg_score": 2.33, "bad_review_pct": 61.4}, {"seller_code": "2eb70248", "seller_city": "campinas", "seller_state": "SP", "reviews": 199, "avg_score": 2.69, "bad_review_pct": 50.3}, {"seller_code": "54965bbe", "seller_city": "foz do iguacu", "seller_state": "PR", "reviews": 74, "avg_score": 3.0, "bad_review_pct": 44.6}, {"seller_code": "972d0f9c", "seller_city": "brusque", "seller_state": "SC", "reviews": 79, "avg_score": 3.03, "bad_review_pct": 41.8}, {"seller_code": "bbad7e51", "seller_city": "sao paulo", "seller_state": "SP", "reviews": 68, "avg_score": 3.16, "bad_review_pct": 41.2}, {"seller_code": "a49928bc", "seller_city": "sao paulo", "seller_state": "SP", "reviews": 98, "avg_score": 3.01, "bad_review_pct": 40.8}, {"seller_code": "602044f2", "seller_city": "ibitinga", "seller_state": "SP", "reviews": 51, "avg_score": 3.14, "bad_review_pct": 39.2}, {"seller_code": "2a1348e9", "seller_city": "belo horizonte", "seller_state": "MG", "reviews": 51, "avg_score": 3.12, "bad_review_pct": 37.3}, {"seller_code": "6fd52c52", "seller_city": "sao paulo", "seller_state": "SP", "reviews": 66, "avg_score": 3.39, "bad_review_pct": 36.4}, {"seller_code": "0b35c634", "seller_city": "teixeira soares", "seller_state": "PR", "reviews": 50, "avg_score": 3.36, "bad_review_pct": 36.0}]};
+
+    Chart.register(ChartDataLabels);
+    Chart.defaults.color = '#94a3b8';
+    Chart.defaults.borderColor = 'rgba(42, 54, 64, 0.7)';
+    Chart.defaults.font.family = "'Inter', -apple-system, sans-serif";
+
+    const fmtInt = (n) => Number(n).toLocaleString('en-US');
+    const fmtBRL = (n) => Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const fmtMonth = (ym) => {
+      const [y, m] = ym.split('-');
+      const names = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      return `${names[parseInt(m, 10) - 1]} ${y}`;
+    };
+
+    // Populate KPIs dynamically from verified DATA
+    document.getElementById('kpi-rev').textContent = (DATA.kpi_sales.total_revenue / 1e6).toFixed(2) + 'M';
+    document.getElementById('kpi-rev-exact').textContent = fmtBRL(DATA.kpi_sales.total_revenue) + ' BRL';
+    document.getElementById('kpi-orders').textContent = (DATA.kpi_sales.total_orders / 1e3).toFixed(2) + 'K';
+    document.getElementById('kpi-orders-exact').textContent = fmtInt(DATA.kpi_sales.total_orders) + ' đơn delivered';
+    document.getElementById('kpi-aov').textContent = DATA.kpi_sales.aov.toFixed(2);
+    document.getElementById('kpi-rep').textContent = DATA.kpi_sales.repeat_rate_pct.toFixed(2) + '%';
+
+    document.getElementById('kpi-bad').textContent = DATA.kpi_cx_logistics.bad_review_pct.toFixed(1) + '%';
+    document.getElementById('kpi-late').textContent = DATA.kpi_cx_logistics.late_delivery_pct.toFixed(1) + '%';
+    document.getElementById('kpi-days').textContent = DATA.kpi_cx_logistics.avg_delivery_days.toFixed(1);
+    document.getElementById('kpi-ghost').textContent = fmtInt(DATA.kpi_cx_logistics.delivered_not_received);
+
+    document.getElementById('kpi-cust').textContent = (DATA.kpi_retention_seller.total_customers / 1e3).toFixed(2) + 'K';
+    document.getElementById('kpi-med').textContent = DATA.kpi_retention_seller.median_days_to_2nd;
+    document.getElementById('kpi-sellers').textContent = fmtInt(DATA.kpi_retention_seller.active_sellers);
+
+    const rendered = {};
+
+    function renderPage1() {
+      if (rendered.page1) return;
+      rendered.page1 = true;
+
+      // 1. Sales Monthly Combo
+      new Chart(document.getElementById('chartSalesMonthly'), {
+        data: {
+          labels: DATA.sales_monthly.map(d => fmtMonth(d.order_month)),
+          datasets: [
+            {
+              type: 'bar',
+              label: 'Số đơn',
+              data: DATA.sales_monthly.map(d => d.orders),
+              backgroundColor: 'rgba(209, 96, 203, 0.82)',
+              hoverBackgroundColor: '#e879f9',
+              borderRadius: 4,
+              yAxisID: 'y',
+              order: 2,
+              datalabels: { display: false }
+            },
+            {
+              type: 'line',
+              label: 'Doanh thu (BRL)',
+              data: DATA.sales_monthly.map(d => d.revenue),
+              borderColor: '#ffd166',
+              backgroundColor: '#ffd166',
+              borderWidth: 2.5,
+              pointRadius: 3.5,
+              pointHoverRadius: 6,
+              tension: 0.25,
+              yAxisID: 'y1',
+              order: 1,
+              datalabels: { display: false }
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { position: 'top', align: 'end', labels: { usePointStyle: true, boxWidth: 10 } },
+            tooltip: {
+              backgroundColor: '#0f172a',
+              borderColor: '#334155',
+              borderWidth: 1,
+              callbacks: {
+                label: (ctx) => ctx.dataset.yAxisID === 'y1'
+                  ? ` Doanh thu: ${fmtBRL(ctx.raw)} BRL`
+                  : ` Số đơn: ${fmtInt(ctx.raw)}`
+              }
+            }
+          },
+          scales: {
+            x: { grid: { display: false } },
+            y: {
+              position: 'left',
+              title: { display: true, text: 'Số đơn' },
+              ticks: { callback: v => v >= 1000 ? (v / 1000) + 'K' : v }
+            },
+            y1: {
+              position: 'right',
+              title: { display: true, text: 'Doanh thu (BRL)' },
+              grid: { drawOnChartArea: false },
+              ticks: { callback: v => v >= 1000 ? (v / 1000) + 'K' : v }
+            }
+          }
+        }
+      });
+
+      // 2. Top 10 Categories
+      new Chart(document.getElementById('chartTopCategories'), {
+        type: 'bar',
+        data: {
+          labels: DATA.top_categories.map(d => d.category),
+          datasets: [{
+            label: 'Doanh thu (BRL)',
+            data: DATA.top_categories.map(d => d.revenue),
+            backgroundColor: 'rgba(209, 96, 203, 0.85)',
+            hoverBackgroundColor: '#e879f9',
+            borderRadius: 4
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          layout: { padding: { right: 56 } },
+          plugins: {
+            legend: { display: false },
+            datalabels: {
+              anchor: 'end',
+              align: 'right',
+              color: '#e2e8f0',
+              font: { size: 11, weight: '600' },
+              formatter: v => v >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : Math.round(v / 1e3) + 'K'
+            },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => {
+                  const row = DATA.top_categories[ctx.dataIndex];
+                  return ` ${fmtBRL(row.revenue)} BRL (${fmtInt(row.orders)} đơn)`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              ticks: { callback: v => v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : (v / 1e3) + 'K' }
+            },
+            y: { grid: { display: false } }
+          }
+        }
+      });
+
+      // 3. Payment Mix Donut
+      const payColors = ['#d160cb', '#3898ec', '#3ecf8e', '#f59e0b', '#64748b'];
+      new Chart(document.getElementById('chartPaymentMix'), {
+        type: 'doughnut',
+        data: {
+          labels: DATA.payment_mix.map(d => d.payment_type),
+          datasets: [{
+            data: DATA.payment_mix.map(d => d.payment_value),
+            backgroundColor: payColors,
+            borderColor: '#182026',
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '56%',
+          plugins: {
+            legend: { position: 'right', labels: { usePointStyle: true, padding: 14 } },
+            datalabels: {
+              color: '#fff',
+              font: { weight: '700', size: 12 },
+              formatter: (val, ctx) => {
+                const pct = DATA.payment_mix[ctx.dataIndex].pct_value;
+                return pct >= 5 ? pct + '%' : '';
+              }
+            },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => {
+                  const r = DATA.payment_mix[ctx.dataIndex];
+                  return ` ${r.payment_type}: ${fmtBRL(r.payment_value)} BRL (${r.pct_value}%)`;
+                }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function renderPage2() {
+      if (rendered.page2) return;
+      rendered.page2 = true;
+
+      // 1. Bad by Delay
+      new Chart(document.getElementById('chartBadByDelay'), {
+        type: 'bar',
+        data: {
+          labels: DATA.bad_by_delay.map(d => d.muc_do_tre),
+          datasets: [{
+            label: '% Đánh giá xấu',
+            data: DATA.bad_by_delay.map(d => d.pct_xau),
+            backgroundColor: ['#9d4edd', '#b854d1', '#d160cb', '#f43f5e'],
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          layout: { padding: { top: 22 } },
+          plugins: {
+            legend: { display: false },
+            datalabels: {
+              anchor: 'end',
+              align: 'top',
+              color: '#f8fafc',
+              font: { weight: '700', size: 12 },
+              formatter: v => v + '%'
+            },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => {
+                  const r = DATA.bad_by_delay[ctx.dataIndex];
+                  return ` ${r.pct_xau}% đánh giá xấu (${fmtInt(r.so_review)} review)`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: { grid: { display: false } },
+            y: { max: 92, title: { display: true, text: '% Đánh giá xấu' }, ticks: { callback: v => v + '%' } }
+          }
+        }
+      });
+
+      // 2. Bad Reasons by Owner Team
+      const teamColors = {
+        'Vận hành giao hàng': '#f59e0b',
+        'Người bán': '#3ecf8e',
+        'CSKH': '#d160cb',
+        'Ngành hàng': '#3898ec'
+      };
+      new Chart(document.getElementById('chartBadReasons'), {
+        type: 'bar',
+        data: {
+          labels: DATA.bad_reasons.map(d => d.main_reason),
+          datasets: [{
+            label: 'Số review xấu',
+            data: DATA.bad_reasons.map(d => d.so_review),
+            backgroundColor: DATA.bad_reasons.map(d => teamColors[d.owner_team] || '#94a3b8'),
+            borderRadius: 4
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          layout: { padding: { right: 56 } },
+          plugins: {
+            legend: { display: false },
+            datalabels: {
+              anchor: 'end',
+              align: 'right',
+              color: '#e2e8f0',
+              font: { size: 11, weight: '600' },
+              formatter: (v, ctx) => `${fmtInt(v)} (${DATA.bad_reasons[ctx.dataIndex].pct}%)`
+            },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => {
+                  const r = DATA.bad_reasons[ctx.dataIndex];
+                  return ` ${fmtInt(r.so_review)} review (${r.pct}%) — Phòng: ${r.owner_team}`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: { title: { display: true, text: 'Số review' } },
+            y: { grid: { display: false } }
+          }
+        }
+      });
+
+      // 3. Top 12 States Grouped Bar
+      new Chart(document.getElementById('chartStateCx'), {
+        type: 'bar',
+        data: {
+          labels: DATA.state_cx.map(d => d.customer_state),
+          datasets: [
+            {
+              label: '% Đánh giá xấu',
+              data: DATA.state_cx.map(d => d.pct_xau),
+              backgroundColor: '#d160cb',
+              borderRadius: 3,
+              datalabels: { display: false }
+            },
+            {
+              label: '% Giao trễ',
+              data: DATA.state_cx.map(d => d.pct_giao_tre),
+              backgroundColor: '#3898ec',
+              borderRadius: 3,
+              datalabels: { display: false }
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { position: 'top', align: 'end', labels: { usePointStyle: true, boxWidth: 10 } },
+            tooltip: {
+              callbacks: {
+                afterBody: (items) => `Tổng review: ${fmtInt(DATA.state_cx[items[0].dataIndex].so_review)}`
+              }
+            }
+          },
+          scales: {
+            x: { grid: { display: false }, title: { display: true, text: 'Bang (Brazil)' } },
+            y: { title: { display: true, text: '%' }, ticks: { callback: v => v + '%' } }
+          }
+        }
+      });
+
+      // 4. Multi Seller vs Single Seller
+      new Chart(document.getElementById('chartMultiSeller'), {
+        type: 'bar',
+        data: {
+          labels: DATA.multi_seller_cx.map(d => d.loai_don),
+          datasets: [{
+            label: '% Đánh giá xấu',
+            data: DATA.multi_seller_cx.map(d => d.pct_xau),
+            backgroundColor: ['#3898ec', '#d160cb'],
+            borderRadius: 6,
+            barPercentage: 0.55
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          layout: { padding: { top: 22 } },
+          plugins: {
+            legend: { display: false },
+            datalabels: {
+              anchor: 'end',
+              align: 'top',
+              color: '#f8fafc',
+              font: { weight: '700', size: 13 },
+              formatter: v => v + '%'
+            },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => {
+                  const r = DATA.multi_seller_cx[ctx.dataIndex];
+                  return ` ${r.pct_xau}% đánh giá xấu (${fmtInt(r.so_review)} review)`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: { grid: { display: false } },
+            y: { max: 60, title: { display: true, text: '% Đánh giá xấu' }, ticks: { callback: v => v + '%' } }
+          }
+        }
+      });
+    }
+
+    function renderPage3() {
+      if (rendered.page3) return;
+      rendered.page3 = true;
+
+      // 1. Cohort 180d Line Chart
+      new Chart(document.getElementById('chartCohort180d'), {
+        type: 'line',
+        data: {
+          labels: DATA.cohort_180d.map(d => fmtMonth(d.cohort_month)),
+          datasets: [{
+            label: '% Quay lại trong 180 ngày',
+            data: DATA.cohort_180d.map(d => d.return_rate_180d_pct),
+            borderColor: '#d160cb',
+            backgroundColor: 'rgba(209, 96, 203, 0.15)',
+            fill: true,
+            borderWidth: 2.5,
+            pointBackgroundColor: '#ffd166',
+            pointBorderColor: '#d160cb',
+            pointRadius: 4,
+            tension: 0.25
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          layout: { padding: { top: 22, right: 16 } },
+          plugins: {
+            legend: { display: false },
+            datalabels: {
+              anchor: 'end',
+              align: 'top',
+              color: '#e2e8f0',
+              font: { size: 10.5, weight: '600' },
+              formatter: v => v + '%'
+            },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => {
+                  const r = DATA.cohort_180d[ctx.dataIndex];
+                  return ` ${r.return_rate_180d_pct}% (${fmtInt(r.returned_180d)} / ${fmtInt(r.new_customers)} khách)`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: { grid: { display: false } },
+            y: { min: 1.5, max: 5.5, title: { display: true, text: '% Quay lại 180 ngày' }, ticks: { callback: v => v + '%' } }
+          }
+        }
+      });
+
+      // 2. Repeat vs Once Bar
+      new Chart(document.getElementById('chartRepeatVsOnce'), {
+        type: 'bar',
+        data: {
+          labels: DATA.repeat_vs_once.map(d => d.nhom_khach),
+          datasets: [{
+            label: 'Chi tiêu TB (BRL)',
+            data: DATA.repeat_vs_once.map(d => d.chi_tieu_tb),
+            backgroundColor: ['#3898ec', '#d160cb'],
+            borderRadius: 6,
+            barPercentage: 0.55
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          layout: { padding: { top: 22 } },
+          plugins: {
+            legend: { display: false },
+            datalabels: {
+              anchor: 'end',
+              align: 'top',
+              color: '#f8fafc',
+              font: { weight: '700', size: 13 },
+              formatter: v => v.toFixed(2) + ' BRL'
+            },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => {
+                  const r = DATA.repeat_vs_once[ctx.dataIndex];
+                  return ` ${fmtBRL(r.chi_tieu_tb)} BRL (${fmtInt(r.so_khach)} khách)`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: { grid: { display: false } },
+            y: { max: 310, title: { display: true, text: 'Chi tiêu TB (BRL)' } }
+          }
+        }
+      });
+
+      // 3. Top 10 Sellers Revenue Table
+      const topBody = document.querySelector('#tblTopSellers tbody');
+      DATA.top_sellers_rev.forEach(s => {
+        const cls = s.avg_score >= 4.1 ? 'score-good' : (s.avg_score >= 3.8 ? 'score-mid' : 'score-bad');
+        topBody.insertAdjacentHTML('beforeend', `
+          <tr>
+            <td><span class="code-tag">${s.seller_code}</span></td>
+            <td>${s.seller_city}</td>
+            <td>${s.seller_state}</td>
+            <td class="num">${fmtInt(s.orders)}</td>
+            <td class="num">${fmtBRL(s.revenue)}</td>
+            <td class="num"><span class="score-pill ${cls}">${s.avg_score.toFixed(2)} ★</span></td>
+          </tr>
+        `);
+      });
+
+      // 4. Top 10 Worst Sellers Table
+      const worstBody = document.querySelector('#tblWorstSellers tbody');
+      DATA.worst_sellers.forEach(s => {
+        worstBody.insertAdjacentHTML('beforeend', `
+          <tr>
+            <td><span class="code-tag">${s.seller_code}</span></td>
+            <td>${s.seller_city}</td>
+            <td>${s.seller_state}</td>
+            <td class="num">${fmtInt(s.reviews)}</td>
+            <td class="num"><span class="score-pill score-bad">${s.avg_score.toFixed(2)} ★</span></td>
+            <td class="num" style="color:#fda4af;font-weight:600">${s.bad_review_pct.toFixed(1)}%</td>
+          </tr>
+        `);
+      });
+    }
+
+    // Tab switching
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        const id = btn.dataset.tab;
+        document.getElementById(id).classList.add('active');
+        if (id === 'page1') renderPage1();
+        if (id === 'page2') renderPage2();
+        if (id === 'page3') renderPage3();
+      });
+    });
+
+    // Initial render
+    renderPage1();
+  </script>
+</body>
+</html>

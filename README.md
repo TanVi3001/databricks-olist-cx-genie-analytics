@@ -1,5 +1,7 @@
 # Olist E-Commerce & CX Analytics — Databricks Lakehouse, Genie AI Agents & AI/BI Dashboard
 
+> **🚀 Live Interactive Dashboard:** **[https://tanvi3001.github.io/databricks-olist-cx-genie-analytics/](https://tanvi3001.github.io/databricks-olist-cx-genie-analytics/)** *(bấm trực tiếp để xem & tương tác đủ 3 trang Dashboard + 5 Genie AI Agents + Insights)*
+
 Dự án phân tích dữ liệu thương mại điện tử end-to-end trên **Databricks Free Edition** sử dụng bộ dữ liệu **Brazilian E-Commerce Public Dataset by Olist (2016–2018)**: từ nạp dữ liệu thô vào **Unity Catalog**, gắn metadata & tạo các semantic view chuẩn hạt (grain), phân tích SQL & Python/Regex lý do khách đánh giá xấu, triển khai tự động **5 Genie AI Agent** qua Databricks API, cho đến xây dựng & xuất bản **AI/BI Dashboard 3 trang**.
 
 ---
@@ -46,8 +48,9 @@ Dự án phân tích dữ liệu thương mại điện tử end-to-end trên **
 │   ├── Olist_E-Commerce_CX_Case_Study.lvdash.json   # File xuất gốc Databricks AI/BI Dashboard (import trực tiếp được)
 │   └── dashboard_datasets.sql                       # 14 truy vấn SQL tạo dữ liệu cho 3 trang Dashboard
 ├── docs/
-│   ├── Olist_E-Commerce_CX_Case_Study_Dashboard.pdf   # Bản xuất PDF đầy đủ 3 trang Dashboard
-│   └── screenshots/                         # Ảnh chụp thực tế toàn bộ kết quả trên Databricks
+│   ├── index.html                                   # Web Dashboard tương tác (deploy trên GitHub Pages)
+│   ├── Olist_E-Commerce_CX_Case_Study_Dashboard.pdf # Bản xuất PDF đầy đủ 3 trang Dashboard
+│   └── screenshots/                                 # Ảnh chụp thực tế toàn bộ kết quả trên Databricks
 └── README.md
 ```
 
