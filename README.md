@@ -43,7 +43,8 @@ Dự án phân tích dữ liệu thương mại điện tử end-to-end trên **
 │   ├── 04_Notebook_review_reasons.py        # Phân loại bình luận xấu tiếng Bồ Đào Nha → review_reasons
 │   └── 06_Tao_5_Genie_agent.py              # Script tự động tạo & test 5 Databricks Genie Agents
 ├── dashboard/
-│   └── dashboard_datasets.sql               # 14 truy vấn SQL tạo dữ liệu cho 3 trang Dashboard
+│   ├── Olist_E-Commerce_CX_Case_Study.lvdash.json   # File xuất gốc Databricks AI/BI Dashboard (import trực tiếp được)
+│   └── dashboard_datasets.sql                       # 14 truy vấn SQL tạo dữ liệu cho 3 trang Dashboard
 ├── docs/
 │   ├── Olist_E-Commerce_CX_Case_Study_Dashboard.pdf   # Bản xuất PDF đầy đủ 3 trang Dashboard
 │   └── screenshots/                         # Ảnh chụp thực tế toàn bộ kết quả trên Databricks
@@ -78,7 +79,8 @@ Toàn bộ 5 file SQL/Notebook, 5 Genie Agent, Dashboard, cùng **14 bảng/view
 | ![Genie Sales Chat](docs/screenshots/04_genie_sales_chat.png) | ![Genie Sales Benchmark](docs/screenshots/05_genie_sales_benchmark_100pct.png) |
 
 ### 3.3. AI/BI Dashboard 3 Trang (`Olist E-Commerce & CX Case Study` — Published)
-Xem bản PDF đầy đủ tại [docs/Olist_E-Commerce_CX_Case_Study_Dashboard.pdf](docs/Olist_E-Commerce_CX_Case_Study_Dashboard.pdf).
+- Xem bản PDF đầy đủ tại [docs/Olist_E-Commerce_CX_Case_Study_Dashboard.pdf](docs/Olist_E-Commerce_CX_Case_Study_Dashboard.pdf).
+- Hoặc tải file gốc [dashboard/Olist_E-Commerce_CX_Case_Study.lvdash.json](dashboard/Olist_E-Commerce_CX_Case_Study.lvdash.json) và import trực tiếp vào bất kỳ workspace Databricks nào (`Dashboards → Create dashboard / Import dashboard from file`).
 
 #### Trang 1 — Tổng quan Kinh doanh (`1. Sales Overview`)
 ![Dashboard Page 1 - Sales Overview](docs/screenshots/06_dashboard_page1_sales_overview.png)

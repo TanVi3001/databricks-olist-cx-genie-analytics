@@ -1,0 +1,1738 @@
+{
+  "datasets": [
+    {
+      "name": "059d6d70",
+      "displayName": "ds_kpi_sales",
+      "queryLines": [
+        "-- Dùng cho 4 thẻ KPI đầu trang\r\n",
+        "WITH sales AS (\r\n",
+        "  SELECT\r\n",
+        "    COUNT(DISTINCT o.order_id)                          AS total_orders,\r\n",
+        "    ROUND(SUM(i.price), 2)                              AS total_revenue,\r\n",
+        "    ROUND(SUM(i.price) / COUNT(DISTINCT o.order_id), 2) AS aov\r\n",
+        "  FROM workspace.olist.orders o\r\n",
+        "  JOIN workspace.olist.order_items i ON o.order_id = i.order_id\r\n",
+        "  WHERE o.order_status = 'delivered'\r\n",
+        "),\r\n",
+        "ret AS (\r\n",
+        "  SELECT\r\n",
+        "    COUNT(*)                                                 AS total_customers,\r\n",
+        "    ROUND(100.0 * COUNT_IF(valid_orders >= 2) / COUNT(*), 2) AS repeat_rate_pct\r\n",
+        "  FROM workspace.olist.v_customer_summary\r\n",
+        ")\r\n",
+        "SELECT s.*, r.total_customers, r.repeat_rate_pct\r\n",
+        "FROM sales s\r\n",
+        "CROSS JOIN ret r"
+      ]
+    },
+    {
+      "name": "6fdd6287",
+      "displayName": "Monthly Delivered Orders and Revenue Trends",
+      "queryLines": [
+        "-- Dùng cho biểu đồ xu hướng theo tháng\r\n",
+        "SELECT\r\n",
+        "  CAST(DATE_TRUNC('MONTH', o.order_purchase_timestamp) AS DATE) AS order_month,\r\n",
+        "  COUNT(DISTINCT o.order_id)                                    AS orders,\r\n",
+        "  ROUND(SUM(i.price), 2)                                        AS revenue\r\n",
+        "FROM workspace.olist.orders o\r\n",
+        "JOIN workspace.olist.order_items i ON o.order_id = i.order_id\r\n",
+        "WHERE o.order_status = 'delivered'\r\n",
+        "  AND o.order_purchase_timestamp >= '2017-01-01'\r\n",
+        "  AND o.order_purchase_timestamp <  '2018-09-01'\r\n",
+        "GROUP BY 1\r\n",
+        "ORDER BY 1"
+      ]
+    },
+    {
+      "name": "914e2c02",
+      "displayName": "ds_top_categories",
+      "queryLines": [
+        "-- Dùng cho Top 10 ngành hàng\r\n",
+        "SELECT\r\n",
+        "  COALESCE(t.product_category_name_english, p.product_category_name, 'unknown') AS category,\r\n",
+        "  COUNT(DISTINCT o.order_id)                                                    AS orders,\r\n",
+        "  ROUND(SUM(i.price), 2)                                                        AS revenue\r\n",
+        "FROM workspace.olist.orders o\r\n",
+        "JOIN workspace.olist.order_items i               ON o.order_id = i.order_id\r\n",
+        "JOIN workspace.olist.products p                  ON i.product_id = p.product_id\r\n",
+        "LEFT JOIN workspace.olist.category_translation t ON p.product_category_name = t.product_category_name\r\n",
+        "WHERE o.order_status = 'delivered'\r\n",
+        "GROUP BY 1\r\n",
+        "ORDER BY revenue DESC\r\n",
+        "LIMIT 10"
+      ]
+    },
+    {
+      "name": "45306464",
+      "displayName": "ds_payment_mix",
+      "queryLines": [
+        "-- Dùng cho cơ cấu thanh toán\r\n",
+        "SELECT\r\n",
+        "  payment_type,\r\n",
+        "  COUNT(DISTINCT order_id)                                               AS orders,\r\n",
+        "  ROUND(SUM(payment_value), 2)                                           AS payment_value,\r\n",
+        "  ROUND(100.0 * SUM(payment_value) / SUM(SUM(payment_value)) OVER (), 1) AS pct_value \r\n",
+        "FROM workspace.olist.order_payments\r\n",
+        "GROUP BY 1\r\n",
+        "ORDER BY payment_value DESC"
+      ]
+    },
+    {
+      "name": "21c33adb",
+      "displayName": "ds_kpi_cx_logistics",
+      "queryLines": [
+        "-- 4 thẻ KPI đầu Trang 2 --\r\n",
+        "WITH cx AS (\r\n",
+        "  SELECT\r\n",
+        "    ROUND(100.0 * AVG(CASE WHEN is_bad THEN 1 ELSE 0 END), 1)          AS bad_review_pct,\r\n",
+        "    COUNT_IF(is_bad AND order_status = 'delivered' AND chua_nhan_hang) AS delivered_not_received\r\n",
+        "  FROM workspace.olist.review_reasons\r\n",
+        "),\r\n",
+        "logi AS (\r\n",
+        "  SELECT\r\n",
+        "    ROUND(100.0 * AVG(CASE WHEN CAST(order_delivered_customer_date AS DATE) > CAST(order_estimated_delivery_date AS DATE) THEN 1 ELSE 0 END), 1) AS late_delivery_pct,\r\n",
+        "    ROUND(AVG(DATEDIFF(DAY, CAST(order_purchase_timestamp AS DATE), CAST(order_delivered_customer_date AS DATE))), 1)                             AS avg_delivery_days\r\n",
+        "  FROM workspace.olist.orders\r\n",
+        "  WHERE order_status = 'delivered' AND order_delivered_customer_date IS NOT NULL\r\n",
+        ")\r\n",
+        "SELECT c.bad_review_pct, l.late_delivery_pct, l.avg_delivery_days, c.delivered_not_received\r\n",
+        "FROM cx c\r\n",
+        "CROSS JOIN logi l"
+      ]
+    },
+    {
+      "name": "cc8b970e",
+      "displayName": "ds_bad_by_delay",
+      "queryLines": [
+        "-- Mức độ trễ vs % đánh giá xấu --\r\n",
+        "SELECT\r\n",
+        "  CASE\r\n",
+        "    WHEN days_late <= 0 THEN '1. Đúng hạn'\r\n",
+        "    WHEN days_late <= 3 THEN '2. Trễ 1–3 ngày'\r\n",
+        "    WHEN days_late <= 7 THEN '3. Trễ 4–7 ngày'\r\n",
+        "    ELSE '4. Trễ trên 7 ngày'\r\n",
+        "  END                                                       AS muc_do_tre,\r\n",
+        "  COUNT(*)                                                  AS so_review,\r\n",
+        "  ROUND(100.0 * AVG(CASE WHEN is_bad THEN 1 ELSE 0 END), 1) AS pct_xau\r\n",
+        "FROM workspace.olist.review_reasons\r\n",
+        "WHERE order_status = 'delivered' AND days_late IS NOT NULL\r\n",
+        "GROUP BY 1\r\n",
+        "ORDER BY 1"
+      ]
+    },
+    {
+      "name": "e8ef24d5",
+      "displayName": "ds_bad_reasons",
+      "queryLines": [
+        "-- Lý do khách chê theo phòng ban phụ trách --\r\n",
+        "SELECT\r\n",
+        "  main_reason,\r\n",
+        "  owner_team,\r\n",
+        "  COUNT(*)                                               AS so_review,\r\n",
+        "  ROUND(100.0 * COUNT(*) / SUM(COUNT(*)) OVER (), 1)     AS pct\r\n",
+        "FROM workspace.olist.review_reasons\r\n",
+        "WHERE is_bad AND has_comment\r\n",
+        "GROUP BY 1, 2\r\n",
+        "ORDER BY so_review DESC"
+      ]
+    },
+    {
+      "name": "d70d9d13",
+      "displayName": "ds_state_cx",
+      "queryLines": [
+        "-- Top 12 bang bị chê nhiều nhất, >= 300 review --\r\n",
+        "SELECT\r\n",
+        "  customer_state,\r\n",
+        "  COUNT(*)                                                  AS so_review,\r\n",
+        "  ROUND(100.0 * AVG(CASE WHEN is_bad THEN 1 ELSE 0 END), 1) AS pct_xau,\r\n",
+        "  ROUND(100.0 * AVG(is_late), 1)                            AS pct_giao_tre\r\n",
+        "FROM workspace.olist.review_reasons\r\n",
+        "GROUP BY 1\r\n",
+        "HAVING COUNT(*) >= 300\r\n",
+        "ORDER BY pct_xau DESC\r\n",
+        "LIMIT 12"
+      ]
+    },
+    {
+      "name": "b3c19d3e",
+      "displayName": "ds_multi_seller_cx",
+      "queryLines": [
+        "-- Đơn 1 shop vs Nhiều shop --\r\n",
+        "SELECT\r\n",
+        "  CASE WHEN n_sellers >= 2 THEN 'Nhiều shop (2+)' ELSE '1 shop' END AS loai_don,\r\n",
+        "  COUNT(*)                                                          AS so_review,\r\n",
+        "  ROUND(100.0 * AVG(CASE WHEN is_bad THEN 1 ELSE 0 END), 1)         AS pct_xau\r\n",
+        "FROM workspace.olist.review_reasons\r\n",
+        "WHERE n_sellers IS NOT NULL\r\n",
+        "GROUP BY 1\r\n",
+        "ORDER BY pct_xau DESC"
+      ]
+    },
+    {
+      "name": "4d2fbe62",
+      "displayName": "ds_kpi_retention_seller",
+      "queryLines": [
+        "-- 4 thẻ KPI đầu Trang 3 --\r\n",
+        "WITH ret AS (\r\n",
+        "  SELECT\r\n",
+        "    COUNT(*)                                                                                        AS total_customers,\r\n",
+        "    ROUND(100.0 * COUNT_IF(valid_orders >= 2) / COUNT(*), 2)                                        AS repeat_rate_pct,\r\n",
+        "    ROUND(MEDIAN(DATEDIFF(DAY, CAST(first_order_ts AS DATE), CAST(second_order_ts AS DATE))), 0)    AS median_days_to_2nd\r\n",
+        "  FROM workspace.olist.v_customer_summary\r\n",
+        "),\r\n",
+        "sel AS (\r\n",
+        "  SELECT COUNT(DISTINCT i.seller_id) AS active_sellers\r\n",
+        "  FROM workspace.olist.order_items i\r\n",
+        "  JOIN workspace.olist.orders o ON i.order_id = o.order_id\r\n",
+        "  WHERE o.order_status = 'delivered'\r\n",
+        ")\r\n",
+        "SELECT r.total_customers, r.repeat_rate_pct, r.median_days_to_2nd, s.active_sellers\r\n",
+        "FROM ret r\r\n",
+        "CROSS JOIN sel s"
+      ]
+    },
+    {
+      "name": "403bade3",
+      "displayName": "ds_cohort_180d",
+      "queryLines": [
+        " -- Tỷ lệ quay lại trong 180 ngày theo tháng Cohort --\r\n",
+        "SELECT\r\n",
+        "  CAST(DATE_TRUNC('MONTH', first_order_ts) AS DATE)                                             AS cohort_month,\r\n",
+        "  COUNT(*)                                                                                      AS new_customers,\r\n",
+        "  COUNT_IF(second_order_ts <= first_order_ts + INTERVAL 180 DAYS)                               AS returned_180d,\r\n",
+        "  ROUND(100.0 * COUNT_IF(second_order_ts <= first_order_ts + INTERVAL 180 DAYS) / COUNT(*), 2)  AS return_rate_180d_pct\r\n",
+        "FROM workspace.olist.v_customer_summary\r\n",
+        "WHERE first_order_ts >= '2017-01-01' AND first_order_ts < '2018-03-01'\r\n",
+        "GROUP BY 1\r\n",
+        "ORDER BY 1"
+      ]
+    },
+    {
+      "name": "cf536c58",
+      "displayName": "ds_repeat_vs_once",
+      "queryLines": [
+        "-- Chi tiêu TB: Mua 1 lần vs Mua lại --\r\n",
+        "SELECT\r\n",
+        "  CASE WHEN valid_orders >= 2 THEN 'Mua lại (2+ đơn)' ELSE 'Mua 1 lần' END AS nhom_khach,\r\n",
+        "  COUNT(*)                   AS so_khach,\r\n",
+        "  ROUND(AVG(total_spent), 2) AS chi_tieu_tb\r\n",
+        "FROM workspace.olist.v_customer_summary\r\n",
+        "GROUP BY 1\r\n",
+        "ORDER BY chi_tieu_tb DESC"
+      ]
+    },
+    {
+      "name": "e41f5c93",
+      "displayName": "ds_top_sellers_rev",
+      "queryLines": [
+        "-- Top 10 Người bán doanh thu cao nhất (đơn delivered) --\n",
+        "WITH rev AS (\n",
+        "  SELECT\n",
+        "    i.seller_id,\n",
+        "    COUNT(DISTINCT i.order_id) AS orders,\n",
+        "    ROUND(SUM(i.price), 2) AS revenue\n",
+        "  FROM\n",
+        "    workspace.olist.order_items i\n",
+        "      JOIN workspace.olist.orders o\n",
+        "        ON i.order_id = o.order_id\n",
+        "  WHERE\n",
+        "    o.order_status = 'delivered'\n",
+        "  GROUP BY\n",
+        "    1\n",
+        "),\n",
+        "sc AS (\n",
+        "  SELECT\n",
+        "    seller_id,\n",
+        "    ROUND(AVG(review_score), 2) AS avg_score\n",
+        "  FROM\n",
+        "    workspace.olist.v_seller_review\n",
+        "  GROUP BY\n",
+        "    1\n",
+        ")\n",
+        "SELECT\n",
+        "  LEFT(r.seller_id, 8) AS seller_code,\n",
+        "  s.seller_city,\n",
+        "  s.seller_state,\n",
+        "  r.orders,\n",
+        "  r.revenue,\n",
+        "  sc.avg_score\n",
+        "FROM\n",
+        "  rev r\n",
+        "    JOIN workspace.olist.sellers s\n",
+        "      ON r.seller_id = s.seller_id\n",
+        "    LEFT JOIN sc\n",
+        "      ON r.seller_id = sc.seller_id\n",
+        "ORDER BY\n",
+        "  r.revenue DESC\n",
+        "LIMIT 10"
+      ]
+    },
+    {
+      "name": "8bfd3053",
+      "displayName": "ds_worst_sellers",
+      "queryLines": [
+        "-- Top 10 Người bán bị chê nhiều nhất, >= 50 review -- \r\n",
+        "SELECT\r\n",
+        "  LEFT(v.seller_id, 8)                                                   AS seller_code,\r\n",
+        "  s.seller_city,\r\n",
+        "  s.seller_state,\r\n",
+        "  COUNT(*)                                                               AS reviews,\r\n",
+        "  ROUND(AVG(v.review_score), 2)                                          AS avg_score,\r\n",
+        "  ROUND(100.0 * AVG(CASE WHEN v.review_score <= 2 THEN 1 ELSE 0 END), 1) AS bad_review_pct\r\n",
+        "FROM workspace.olist.v_seller_review v\r\n",
+        "JOIN workspace.olist.sellers s ON v.seller_id = s.seller_id\r\n",
+        "GROUP BY v.seller_id, s.seller_city, s.seller_state\r\n",
+        "HAVING COUNT(*) >= 50\r\n",
+        "ORDER BY bad_review_pct DESC\r\n",
+        "LIMIT 10"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "85979703",
+      "displayName": "1. Sales Overview",
+      "layout": [
+        {
+          "widget": {
+            "name": "header_text",
+            "spec": {
+              "widgetType": "text",
+              "version": 1,
+              "encodings": {
+                "text": {
+                  "lines": [
+                    "# Olist E-Commerce — Tổng quan Kinh doanh (2016–2018)\n",
+                    "\n",
+                    "Chỉ tính đơn hàng đã giao (delivered), đơn vị tiền tệ: BRL."
+                  ],
+                  "fields": []
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "bar_top_categories",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "914e2c02",
+                  "fields": [
+                    {
+                      "name": "sum(revenue)",
+                      "expression": "SUM(`revenue`)"
+                    },
+                    {
+                      "name": "category",
+                      "expression": "`category`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Top 10 Ngành hàng theo Doanh thu"
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "sum(revenue)",
+                  "displayName": "Doanh thu (BRL)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "category",
+                  "displayName": "Ngành hàng",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 9,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_total_revenue",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "059d6d70",
+                  "fields": [
+                    {
+                      "name": "sum(total_revenue)",
+                      "expression": "SUM(`total_revenue`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Tổng Doanh thu (BRL)"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(total_revenue)",
+                  "rowNumber": 0
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_total_orders",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "059d6d70",
+                  "fields": [
+                    {
+                      "name": "sum(total_orders)",
+                      "expression": "SUM(`total_orders`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Đơn hàng đã giao"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(total_orders)",
+                  "rowNumber": 0
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 2,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_aov",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "059d6d70",
+                  "fields": [
+                    {
+                      "name": "sum(aov)",
+                      "expression": "SUM(`aov`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Giá trị đơn TB — AOV (BRL)"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(aov)",
+                  "rowNumber": 0
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 2,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_repeat_rate",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "059d6d70",
+                  "fields": [
+                    {
+                      "name": "sum(repeat_rate_pct)",
+                      "expression": "SUM(`repeat_rate_pct`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Tỷ lệ khách mua lại (%)"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(repeat_rate_pct)",
+                  "rowNumber": 0
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 2,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "pie_payment_mix",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "45306464",
+                  "fields": [
+                    {
+                      "name": "sum(payment_value)",
+                      "expression": "SUM(`payment_value`)"
+                    },
+                    {
+                      "name": "payment_type",
+                      "expression": "`payment_type`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Cơ cấu Phương thức Thanh toán"
+              },
+              "version": 3,
+              "widgetType": "pie",
+              "encodings": {
+                "angle": {
+                  "fieldName": "sum(payment_value)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "payment_value"
+                },
+                "color": {
+                  "fieldName": "payment_type",
+                  "displayName": "payment_type",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 9,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "combo_monthly_revenue_orders",
+            "queries": [
+              {
+                "name": "combo_primary_1",
+                "query": {
+                  "datasetName": "6fdd6287",
+                  "fields": [
+                    {
+                      "name": "order_month",
+                      "expression": "`order_month`"
+                    },
+                    {
+                      "name": "sum(orders)",
+                      "expression": "SUM(`orders`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "combo_secondary_1",
+                "query": {
+                  "datasetName": "6fdd6287",
+                  "fields": [
+                    {
+                      "name": "order_month",
+                      "expression": "`order_month`"
+                    },
+                    {
+                      "name": "sum(revenue)",
+                      "expression": "SUM(`revenue`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Doanh thu & Số đơn theo tháng (01/2017 – 08/2018)"
+              },
+              "version": 2,
+              "widgetType": "combo",
+              "encodings": {
+                "x": {
+                  "fieldName": "order_month",
+                  "displayName": "Tháng",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "primary": {
+                    "layers": [
+                      {
+                        "encodings": {
+                          "value": {
+                            "fieldName": "sum(orders)",
+                            "displayName": "Số đơn"
+                          }
+                        },
+                        "visual": "bar",
+                        "queryName": "combo_primary_1"
+                      }
+                    ],
+                    "scale": {
+                      "type": "quantitative"
+                    }
+                  },
+                  "secondary": {
+                    "layers": [
+                      {
+                        "encodings": {
+                          "value": {
+                            "fieldName": "sum(revenue)",
+                            "displayName": "Doanh thu (BRL)"
+                          }
+                        },
+                        "visual": "line",
+                        "queryName": "combo_secondary_1"
+                      }
+                    ],
+                    "scale": {
+                      "type": "quantitative"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 12,
+            "height": 5
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "2a712861",
+      "displayName": "2. Logistics & CX",
+      "layout": [
+        {
+          "widget": {
+            "name": "header_text",
+            "spec": {
+              "widgetType": "text",
+              "version": 1,
+              "encodings": {
+                "text": {
+                  "lines": [
+                    "# Giao hàng & Trải nghiệm Khách hàng (Logistics & CX)\n",
+                    "\n",
+                    "Phân tích nguyên nhân đánh giá xấu (1–2 sao) từ 99.224 review và phân loại bình luận tiếng Bồ Đào Nha."
+                  ],
+                  "fields": []
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "bar_delay_vs_bad",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "cc8b970e",
+                  "fields": [
+                    {
+                      "name": "sum(pct_xau)",
+                      "expression": "SUM(`pct_xau`)"
+                    },
+                    {
+                      "name": "muc_do_tre",
+                      "expression": "`muc_do_tre`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Trễ càng lâu, tỷ lệ đánh giá xấu càng tăng"
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "muc_do_tre",
+                  "displayName": "Mức độ trễ",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "custom-order",
+                      "orderedValues": [
+                        "1. Đúng hạn",
+                        "2. Trễ 1–3 ngày",
+                        "3. Trễ 4–7 ngày",
+                        "4. Trễ trên 7 ngày"
+                      ]
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "sum(pct_xau)",
+                  "displayName": "% Đánh giá xấu",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "label": {
+                  "display": {
+                    "type": "all"
+                  },
+                  "show": true,
+                  "text": {
+                    "fieldName": "sum(pct_xau)"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_bad_review",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "21c33adb",
+                  "fields": [
+                    {
+                      "name": "sum(bad_review_pct)",
+                      "expression": "SUM(`bad_review_pct`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Tỷ lệ đánh giá xấu (%)"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(bad_review_pct)",
+                  "rowNumber": 0
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "bar_bad_reasons",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "e8ef24d5",
+                  "fields": [
+                    {
+                      "name": "owner_team",
+                      "expression": "`owner_team`"
+                    },
+                    {
+                      "name": "sum(so_review)",
+                      "expression": "SUM(`so_review`)"
+                    },
+                    {
+                      "name": "main_reason",
+                      "expression": "`main_reason`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Lý do chính khách chê (theo phòng phụ trách)"
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "sum(so_review)",
+                  "displayName": "Số review",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "main_reason",
+                  "displayName": "Lý do chê",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  }
+                },
+                "color": {
+                  "fieldName": "owner_team",
+                  "displayName": "Phòng phụ trách",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "label": {
+                  "display": {
+                    "type": "all"
+                  },
+                  "show": true,
+                  "text": {
+                    "fieldName": "sum(so_review)"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 4,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_late_delivery",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "21c33adb",
+                  "fields": [
+                    {
+                      "name": "sum(late_delivery_pct)",
+                      "expression": "SUM(`late_delivery_pct`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Tỷ lệ giao trễ (%)"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(late_delivery_pct)",
+                  "rowNumber": 0
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 2,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "bar_state_cx",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "d70d9d13",
+                  "fields": [
+                    {
+                      "name": "customer_state",
+                      "expression": "`customer_state`"
+                    },
+                    {
+                      "name": "sum(pct_xau)",
+                      "expression": "SUM(`pct_xau`)"
+                    },
+                    {
+                      "name": "sum(pct_giao_tre)",
+                      "expression": "SUM(`pct_giao_tre`)"
+                    }
+                  ],
+                  "disaggregated": false,
+                  "orders": [
+                    {
+                      "direction": "DESC",
+                      "expression": "SUM(`pct_xau`)"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Top 12 Bang có tỷ lệ đánh giá xấu & giao trễ cao nhất"
+              },
+              "version": 3,
+              "mark": {
+                "layout": "group"
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "customer_state",
+                  "displayName": "Bang",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "measure-reversed",
+                      "measure": {
+                        "fieldName": "sum(pct_xau)"
+                      }
+                    }
+                  }
+                },
+                "y": {
+                  "fields": [
+                    {
+                      "fieldName": "sum(pct_xau)",
+                      "displayName": "% Đánh giá xấu"
+                    },
+                    {
+                      "fieldName": "sum(pct_giao_tre)",
+                      "displayName": "% Giao trễ"
+                    }
+                  ],
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 10,
+            "width": 7,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_avg_delivery_days",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "21c33adb",
+                  "fields": [
+                    {
+                      "name": "sum(avg_delivery_days)",
+                      "expression": "SUM(`avg_delivery_days`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Thời gian giao TB (ngày)"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(avg_delivery_days)",
+                  "rowNumber": 0
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 2,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "bar_multi_seller",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "b3c19d3e",
+                  "fields": [
+                    {
+                      "name": "sum(pct_xau)",
+                      "expression": "SUM(`pct_xau`)"
+                    },
+                    {
+                      "name": "loai_don",
+                      "expression": "`loai_don`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Đơn nhiều shop vs 1 shop (% đánh giá xấu)"
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "loai_don",
+                  "displayName": "Loại đơn",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "sum(pct_xau)",
+                  "displayName": "% Đánh giá xấu",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "label": {
+                  "display": {
+                    "type": "all"
+                  },
+                  "show": true,
+                  "text": {
+                    "fieldName": "sum(pct_xau)"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 7,
+            "y": 10,
+            "width": 5,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_not_received",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "21c33adb",
+                  "fields": [
+                    {
+                      "name": "sum(delivered_not_received)",
+                      "expression": "SUM(`delivered_not_received`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Đã giao nhưng khách báo chưa nhận"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(delivered_not_received)",
+                  "rowNumber": 0
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 2,
+            "width": 3,
+            "height": 2
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "bde0ff87",
+      "displayName": "3. Retention & Sellers",
+      "layout": [
+        {
+          "widget": {
+            "name": "header_text",
+            "spec": {
+              "widgetType": "text",
+              "version": 1,
+              "encodings": {
+                "text": {
+                  "lines": [
+                    "# Giữ chân Khách hàng & Chất lượng Người bán (Retention & Sellers)\n",
+                    "\n",
+                    "Phân tích khách hàng thật theo customer_unique_id và đánh giá hiệu quả người bán trên sàn Olist."
+                  ],
+                  "fields": []
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_total_customers",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "4d2fbe62",
+                  "fields": [
+                    {
+                      "name": "sum(total_customers)",
+                      "expression": "SUM(`total_customers`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Tổng Khách hàng thật"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(total_customers)",
+                  "rowNumber": 0
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_repeat_rate",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "4d2fbe62",
+                  "fields": [
+                    {
+                      "name": "sum(repeat_rate_pct)",
+                      "expression": "SUM(`repeat_rate_pct`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Tỷ lệ khách mua lại (%)"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(repeat_rate_pct)",
+                  "rowNumber": 0
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 2,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_median_days",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "4d2fbe62",
+                  "fields": [
+                    {
+                      "name": "sum(median_days_to_2nd)",
+                      "expression": "SUM(`median_days_to_2nd`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Trung vị ngày quay lại đơn 2"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(median_days_to_2nd)",
+                  "rowNumber": 0
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 2,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_active_sellers",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "4d2fbe62",
+                  "fields": [
+                    {
+                      "name": "sum(active_sellers)",
+                      "expression": "SUM(`active_sellers`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Người bán có đơn thành công"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(active_sellers)",
+                  "rowNumber": 0
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 2,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "line_cohort_180d",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "403bade3",
+                  "fields": [
+                    {
+                      "name": "sum(return_rate_180d_pct)",
+                      "expression": "SUM(`return_rate_180d_pct`)"
+                    },
+                    {
+                      "name": "cohort_month",
+                      "expression": "`cohort_month`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Tỷ lệ khách quay lại trong 180 ngày theo tháng Cohort"
+              },
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "cohort_month",
+                  "displayName": "Tháng Cohort",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "fieldName": "sum(return_rate_180d_pct)",
+                  "displayName": "% Quay lại 180 ngày",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "label": {
+                  "display": {
+                    "type": "all"
+                  },
+                  "show": true,
+                  "text": {
+                    "fieldName": "sum(return_rate_180d_pct)"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 7,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "bar_repeat_vs_once",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "cf536c58",
+                  "fields": [
+                    {
+                      "name": "sum(chi_tieu_tb)",
+                      "expression": "SUM(`chi_tieu_tb`)"
+                    },
+                    {
+                      "name": "nhom_khach",
+                      "expression": "`nhom_khach`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Chi tiêu TB: Khách mua lại vs Mua 1 lần (BRL)"
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "nhom_khach",
+                  "displayName": "Nhóm khách",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "sum(chi_tieu_tb)",
+                  "displayName": "Chi tiêu TB (BRL)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "label": {
+                  "display": {
+                    "type": "all"
+                  },
+                  "show": true,
+                  "text": {
+                    "fieldName": "sum(chi_tieu_tb)"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 7,
+            "y": 4,
+            "width": 5,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "table_top_sellers_rev",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "e41f5c93",
+                  "fields": [
+                    {
+                      "name": "seller_code",
+                      "expression": "`seller_code`"
+                    },
+                    {
+                      "name": "seller_city",
+                      "expression": "`seller_city`"
+                    },
+                    {
+                      "name": "seller_state",
+                      "expression": "`seller_state`"
+                    },
+                    {
+                      "name": "orders",
+                      "expression": "`orders`"
+                    },
+                    {
+                      "name": "revenue",
+                      "expression": "`revenue`"
+                    },
+                    {
+                      "name": "avg_score",
+                      "expression": "`avg_score`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Top 10 Người bán Doanh thu cao nhất"
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "seller_code"
+                  },
+                  {
+                    "fieldName": "seller_city"
+                  },
+                  {
+                    "fieldName": "seller_state"
+                  },
+                  {
+                    "fieldName": "orders"
+                  },
+                  {
+                    "fieldName": "revenue"
+                  },
+                  {
+                    "fieldName": "avg_score"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 10,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "table_worst_sellers",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "8bfd3053",
+                  "fields": [
+                    {
+                      "name": "seller_code",
+                      "expression": "`seller_code`"
+                    },
+                    {
+                      "name": "seller_city",
+                      "expression": "`seller_city`"
+                    },
+                    {
+                      "name": "seller_state",
+                      "expression": "`seller_state`"
+                    },
+                    {
+                      "name": "reviews",
+                      "expression": "`reviews`"
+                    },
+                    {
+                      "name": "avg_score",
+                      "expression": "`avg_score`"
+                    },
+                    {
+                      "name": "bad_review_pct",
+                      "expression": "`bad_review_pct`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Top 10 Người bán bị chê nhiều nhất (≥ 50 review)"
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "seller_code"
+                  },
+                  {
+                    "fieldName": "seller_city"
+                  },
+                  {
+                    "fieldName": "seller_state"
+                  },
+                  {
+                    "fieldName": "reviews"
+                  },
+                  {
+                    "fieldName": "avg_score"
+                  },
+                  {
+                    "fieldName": "bad_review_pct"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 10,
+            "width": 6,
+            "height": 6
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "selectionColor": {
+        "light": "#d160cb",
+        "dark": "#d160cb"
+      },
+      "visualizationColors": [
+        "#d160cb",
+        "#2375A8",
+        "#52A870",
+        "#C89930",
+        "#C85070",
+        "#7B4FA3"
+      ],
+      "widgetHeaderAlignment": "ALIGNMENT_UNSPECIFIED"
+    },
+    "applyModeEnabled": false
+  }
+}
